@@ -4,5 +4,5 @@
   "timezone": "Europe/Kyiv",
   "language": "uk-UA",
   "webgl_vendor": "Google Inc. (NVIDIA)",
-  "canvas_randomize": 1
+  "canvas_randomize": 0
 }

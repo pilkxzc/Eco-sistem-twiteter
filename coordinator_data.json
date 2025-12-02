@@ -4,47 +4,21 @@
       "profile_id": "1",
       "active": true,
       "authorized": false,
-      "version": 1,
+      "version": 6,
       "owner_node": null,
       "config": {
         "profile_id": "1",
-        "created_at": 1764648127.953835,
-        "active": true,
-        "authorized": false
-      },
-      "fingerprint": {
-        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "screen_resolution": "1920x1080",
-        "timezone": "Europe/Kyiv",
-        "language": "uk-UA",
-        "webgl_vendor": "Google Inc. (NVIDIA)",
-        "canvas_randomize": 1
-      },
-      "device_fingerprint": {
-        "device_name": "",
-        "hardware_cores": 8,
-        "platform": "Win32",
-        "created_at": 1764648127.953835
-      }
-    },
-    "2": {
-      "profile_id": "2",
-      "active": true,
-      "authorized": false,
-      "version": 1,
-      "owner_node": null,
-      "config": {
-        "profile_id": "2",
-        "created_at": 1764648244.6314297,
+        "created_at": 1764649409.3514044,
         "active": true,
         "authorized": false,
         "proxy": {
           "type": "http",
-          "host": "154.16.76.9",
-          "port": "49080",
-          "username": "RQQ6C0VF",
-          "password": "MZH4VXZU"
-        }
+          "host": "141.11.54.20",
+          "port": "48056",
+          "username": "QUOA8UU5",
+          "password": "MCH59KAQ"
+        },
+        "updated_at": 1764650305.1222396
       },
       "fingerprint": {
         "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -52,50 +26,16 @@
         "timezone": "Europe/Kyiv",
         "language": "uk-UA",
         "webgl_vendor": "Google Inc. (NVIDIA)",
-        "canvas_randomize": 1
+        "canvas_randomize": 0
       },
       "device_fingerprint": {
         "device_name": "",
         "hardware_cores": 8,
         "platform": "Win32",
-        "created_at": 1764648244.6324306
-      }
-    },
-    "3": {
-      "profile_id": "3",
-      "active": true,
-      "authorized": false,
-      "version": 1,
-      "owner_node": null,
-      "config": {
-        "profile_id": "3",
-        "created_at": 1764648465.23041,
-        "active": true,
-        "authorized": false,
-        "proxy": {
-          "type": "https",
-          "host": "154.16.76.9",
-          "port": "49080",
-          "username": "RQQ6C0VF",
-          "password": "MZH4VXZU"
-        }
-      },
-      "fingerprint": {
-        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "screen_resolution": "1920x1080",
-        "timezone": "Europe/Kyiv",
-        "language": "uk-UA",
-        "webgl_vendor": "Google Inc. (NVIDIA)",
-        "canvas_randomize": 1
-      },
-      "device_fingerprint": {
-        "device_name": "",
-        "hardware_cores": 8,
-        "platform": "Win32",
-        "created_at": 1764648465.23041
+        "updated_at": 1764650305.1232402
       }
     }
   },
   "tasks": {},
-  "saved_at": 1764648465.2577236
+  "saved_at": 1764650305.1378646
 }

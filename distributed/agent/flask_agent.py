@@ -128,14 +128,31 @@ def stop_profile():
     if profile_id in active_profiles:
         profile = active_profiles[profile_id]
         
-        # Закрити браузер якщо він відкритий
-        if profile.get('driver'):
+        # Закрити контекст якщо він відкритий (Playwright persistent context)
+        if profile.get('context'):
             try:
-                profile['driver'].quit()
+                profile['context'].close()
                 print(f"🛑 Browser closed for {profile_id}")
             except:
                 pass
-            profile['driver'] = None
+            profile['context'] = None
+            profile['page'] = None
+        
+        # Закрити browser якщо є (legacy)
+        if profile.get('browser'):
+            try:
+                profile['browser'].close()
+            except:
+                pass
+            profile['browser'] = None
+        
+        # Зупинити Playwright
+        if profile.get('playwright'):
+            try:
+                profile['playwright'].stop()
+            except:
+                pass
+            profile['playwright'] = None
         
         profile['status'] = 'stopped'
         print(f"🛑 Profile {profile_id} stopped")
@@ -209,12 +226,11 @@ def update_coordinator():
 # === Helper functions ===
 
 def launch_browser_for_profile(profile_id: str, task: dict):
-    """Запустити браузер для профілю"""
-    driver = None
+    """Запустити браузер для профілю (Playwright)"""
+    browser = None
+    playwright = None
     try:
-        from selenium import webdriver
-        from selenium.webdriver.chrome.service import Service
-        from selenium.webdriver.chrome.options import Options
+        from playwright.sync_api import sync_playwright
         
         profile = active_profiles.get(profile_id)
         if not profile:
@@ -247,60 +263,147 @@ def launch_browser_for_profile(profile_id: str, task: dict):
         
         print(f"📁 Profile files created at {profile_path}")
         
-        # Налаштування Chrome
-        chrome_options = Options()
-        
         # Browser data directory
         browser_data_dir = os.path.join(profile_path, "browser_data")
         os.makedirs(browser_data_dir, exist_ok=True)
         
-        chrome_options.add_argument(f"--user-data-dir={browser_data_dir}")
-        chrome_options.add_argument("--no-first-run")
-        chrome_options.add_argument("--no-default-browser-check")
-        chrome_options.add_argument("--disable-blink-features=AutomationControlled")
-        chrome_options.add_experimental_option("excludeSwitches", ["enable-automation"])
-        chrome_options.add_experimental_option('useAutomationExtension', False)
-        
-        # User agent
-        if fingerprint.get('user_agent'):
-            chrome_options.add_argument(f"--user-agent={fingerprint['user_agent']}")
-        
-        # Proxy
+        # Підготувати proxy конфігурацію
+        proxy_config = None
         proxy = config.get('proxy')
         if proxy:
-            proxy_str = f"{proxy['host']}:{proxy['port']}"
-            chrome_options.add_argument(f"--proxy-server={proxy_str}")
+            # Playwright підтримує proxy з автентифікацією "з коробки"
+            # Визначити протокол
+            protocol = proxy.get('protocol', 'http')  # http, https, socks5
+            host = proxy['host']
+            port = proxy['port']
+            
+            # Видалити protocol:// якщо є в host
+            if '://' in host:
+                parts = host.split('://')
+                protocol = parts[0]
+                host = parts[1]
+            
+            # Playwright ВИМАГАЄ protocol:// в server URL
+            if '://' not in protocol:
+                proxy_url = f"{protocol}://{host}:{port}"
+            else:
+                proxy_url = f"{host}:{port}"
+            
+            proxy_config = {
+                "server": proxy_url
+            }
+            # Додати username/password якщо є
+            if proxy.get('username') and proxy.get('password'):
+                proxy_config["username"] = proxy['username']
+                proxy_config["password"] = proxy['password']
+                print(f"🔐 Proxy auth: {proxy['username']}@{host}:{port}")
+            else:
+                print(f"🔌 Proxy: {proxy_url} (no auth)")
         
-        print(f"🚀 Launching Chrome for {profile_id}...")
+        print(f"🚀 Launching Chromium for {profile_id}...")
         
-        # Створити driver
-        driver = webdriver.Chrome(options=chrome_options)
+        # Запустити Playwright
+        playwright = sync_playwright().start()
+        
+        # Параметри запуску
+        launch_args = {
+            "headless": False,
+            "args": [
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-blink-features=AutomationControlled"
+            ]
+        }
+        
+        # Додати proxy якщо є
+        if proxy_config:
+            launch_args["proxy"] = proxy_config
+            print(f"🔌 Using proxy: {proxy_config['server']}")
+            
+            if 'username' in proxy_config:
+                print(f"🔑 Proxy auth: {proxy_config['username']}")
+        
+        # ВАЖЛИВО: Використовуємо persistent context замість launch+new_context
+        try:
+            context = playwright.chromium.launch_persistent_context(
+                browser_data_dir,
+                headless=False,
+                proxy=proxy_config if proxy_config else None,
+                user_agent=fingerprint.get('user_agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'),
+                viewport=fingerprint.get('viewport', {"width": 1920, "height": 1080}),
+                locale=fingerprint.get('locale', 'en-US'),
+                timezone_id=fingerprint.get('timezone', 'America/New_York'),
+                args=[
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--disable-blink-features=AutomationControlled"
+                ]
+            )
+            
+            # Встановити default timeout для навігації (30 секунд)
+            context.set_default_navigation_timeout(30000)
+            # Timeout для всіх операцій
+            context.set_default_timeout(30000)
+            
+            # Браузер вже запущений з контекстом
+            browser = None
+            
+        except Exception as e:
+            print(f"❌ Failed to launch persistent context: {e}")
+            raise
+        
+        # Відкрити сторінку
+        page = context.pages[0] if context.pages else context.new_page()
         
         # Видалити webdriver property
-        driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+        page.add_init_script("""
+            Object.defineProperty(navigator, 'webdriver', {
+                get: () => undefined
+            });
+        """)
         
-        # Зберегти driver в профілі
-        profile['driver'] = driver
+        # Зберегти context та page в профілі
+        profile['context'] = context
+        profile['page'] = page
+        profile['playwright'] = playwright
         profile['status'] = 'running'
         
-        # Відкрити порожню сторінку або цільову (якщо вказано в task)
-        target_url = task.get('target', 'about:blank')  # За замовчуванням - порожня сторінка
-        driver.get(target_url)
+        print(f"✅ Browser opened for {profile_id}")
         
-        print(f"✅ Browser opened for {profile_id} at {target_url}")
+        # Якщо є proxy, протестувати його
+        if proxy_config:
+            print(f"🧪 Testing proxy connection...")
+            try:
+                # Відкрити порожню сторінку або цільову (якщо вказано в task)
+                target_url = task.get('target', 'https://httpbin.org/ip')
+                # Збільшений timeout для повільних proxy
+                page.goto(target_url, timeout=60000, wait_until="domcontentloaded")
+                print(f"✅ Proxy working! Loaded: {target_url}")
+                
+            except Exception as e:
+                print(f"⚠️ Proxy test failed: {e}")
+                print(f"💡 Browser will stay open - check proxy credentials")
+                page.goto("about:blank")
+        else:
+            # Відкрити порожню сторінку або цільову (якщо вказано в task)
+            target_url = task.get('target', 'about:blank')
+            page.goto(target_url)
+        
         print(f"👁️ Monitoring browser state for {profile_id}...")
         
         # Моніторинг стану браузера
         while True:
             try:
                 # Перевірити чи браузер ще живий
-                driver.current_url
+                page.url
                 time.sleep(2)
             except Exception as e:
                 print(f"🔴 Browser closed/crashed for {profile_id}: {type(e).__name__}")
                 if profile_id in active_profiles:
                     active_profiles[profile_id]['status'] = 'stopped'
-                    active_profiles[profile_id]['driver'] = None
+                    active_profiles[profile_id]['browser'] = None
+                    active_profiles[profile_id]['page'] = None
+                    active_profiles[profile_id]['playwright'] = None
                     active_profiles[profile_id]['error'] = f"Browser closed: {type(e).__name__}"
                 break
         
@@ -321,10 +424,22 @@ def launch_browser_for_profile(profile_id: str, task: dict):
     
     finally:
         # Cleanup
-        if driver:
+        if context:
             try:
-                driver.quit()
+                context.close()
                 print(f"🛑 Browser cleanup completed for {profile_id}")
+            except:
+                pass
+        
+        if browser:
+            try:
+                browser.close()
+            except:
+                pass
+        
+        if playwright:
+            try:
+                playwright.stop()
             except:
                 pass
 
