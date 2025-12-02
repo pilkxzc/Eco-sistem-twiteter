@@ -1,0 +1,6 @@
+profiles/*/session.json
+profiles/*/browser_data/
+config.json
+proxies.txt
+*.pyc
+__pycache__/

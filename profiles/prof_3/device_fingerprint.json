@@ -1,0 +1,100 @@
+{
+  "device_id": "5e9663b6-40cb-4f2d-8572-aef2b5f810aa",
+  "created_at": "2025-10-29T20:44:15.922811+00:00",
+  "hardware": {
+    "cpu_cores": 4,
+    "memory_gb": 4,
+    "gpu_vendor": "Intel",
+    "gpu_model": "HD Graphics 520",
+    "platform": "Linux x86_64",
+    "hardware_concurrency": 4,
+    "device_memory": 4,
+    "max_touch_points": 10
+  },
+  "browser": {
+    "screen_width": 1440,
+    "screen_height": 1440,
+    "available_width": 1440,
+    "available_height": 1400,
+    "color_depth": 32,
+    "pixel_depth": 24,
+    "device_pixel_ratio": 1.5,
+    "inner_width": 1375,
+    "inner_height": 1284,
+    "outer_width": 1440,
+    "outer_height": 1440
+  },
+  "canvas": {
+    "hash": "38a11939f3e3bdea0ce97cc123d11179",
+    "text_rendering_data": "YmUyYjg1ZTYtMDFhMS00MTA1LTkwYTMtNjg1MjhiMzE1OGRj",
+    "geometry_data": "8f669050499fc4f1"
+  },
+  "webgl": {
+    "vendor": "Mozilla",
+    "renderer": "ANGLE (AMD Radeon RX 6700 XT Direct3D11 vs_5_0 ps_5_0)",
+    "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+    "shading_language_version": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)",
+    "extensions": [
+      "WEBKIT_EXT_texture_filter_anisotropic",
+      "EXT_texture_filter_anisotropic",
+      "WEBKIT_WEBGL_compressed_texture_s3tc",
+      "OES_texture_float",
+      "WEBGL_compressed_texture_s3tc",
+      "OES_texture_half_float"
+    ]
+  },
+  "audio": {
+    "hash": "71017230ebba3f599a22ef030725e973",
+    "sample_rate": 48000,
+    "buffer_size": 512
+  },
+  "timezone": {
+    "timezone": "Europe/Berlin",
+    "timezone_offset": -420,
+    "dst_offset": 60
+  },
+  "language": {
+    "language": "pt-BR",
+    "languages": [
+      "pt-BR",
+      "pt"
+    ],
+    "accept_language": "pt-BR,q=0.9,en;q=0.8"
+  },
+  "network": {
+    "connection_type": "ethernet",
+    "downlink": 54.41,
+    "effective_type": "4g",
+    "rtt": 265
+  },
+  "permissions": {
+    "notifications": "denied",
+    "geolocation": "denied",
+    "camera": "default",
+    "microphone": "granted"
+  },
+  "plugins": [
+    "Chromium PDF Plugin",
+    "Widevine Content Decryption Module",
+    "WebKit built-in PDF",
+    "ClearKey CDM",
+    "Chrome PDF Viewer"
+  ],
+  "fonts": [
+    "Garamond",
+    "Source Sans Pro",
+    "Courier New",
+    "Roboto",
+    "Cantarell",
+    "DejaVu Sans",
+    "Helvetica",
+    "Segoe UI",
+    "Georgia",
+    "Verdana",
+    "Impact",
+    "Liberation Sans",
+    "Noto Sans",
+    "Palatino",
+    "Arial Black"
+  ]
+}

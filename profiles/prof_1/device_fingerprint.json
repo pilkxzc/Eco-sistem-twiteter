@@ -1,0 +1,94 @@
+{
+  "device_id": "688c1841-3ac7-4fcb-b192-82dd4fb7feef",
+  "created_at": "2025-08-09T18:12:56.422634+00:00",
+  "hardware": {
+    "cpu_cores": 12,
+    "memory_gb": 4,
+    "gpu_vendor": "AMD",
+    "gpu_model": "RX 6700 XT",
+    "platform": "Linux x86_64",
+    "hardware_concurrency": 12,
+    "device_memory": 4,
+    "max_touch_points": 10
+  },
+  "browser": {
+    "screen_width": 1440,
+    "screen_height": 2160,
+    "available_width": 1440,
+    "available_height": 2120,
+    "color_depth": 32,
+    "pixel_depth": 32,
+    "device_pixel_ratio": 1,
+    "inner_width": 1386,
+    "inner_height": 1991,
+    "outer_width": 1440,
+    "outer_height": 2160
+  },
+  "canvas": {
+    "hash": "474cb137215806a59d962706fdb8d6e5",
+    "text_rendering_data": "N2VhYzMyN2YtMTAyYy00YWZiLWFjY2ItZjdmNjMwNmFjNDQz",
+    "geometry_data": "c91524223c1849bb"
+  },
+  "webgl": {
+    "vendor": "Google Inc.",
+    "renderer": "ANGLE (NVIDIA GeForce RTX 3080 Direct3D11 vs_5_0 ps_5_0)",
+    "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+    "shading_language_version": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)",
+    "extensions": [
+      "WEBKIT_EXT_texture_filter_anisotropic",
+      "OES_texture_float",
+      "WEBKIT_WEBGL_compressed_texture_s3tc"
+    ]
+  },
+  "audio": {
+    "hash": "9fcc0a3c3710b1ec4066c09c7376d212",
+    "sample_rate": 48000,
+    "buffer_size": 1024
+  },
+  "timezone": {
+    "timezone": "Asia/Shanghai",
+    "timezone_offset": 540,
+    "dst_offset": 0
+  },
+  "language": {
+    "language": "zh-CN",
+    "languages": [
+      "zh-CN",
+      "zh"
+    ],
+    "accept_language": "zh-CN,q=0.9,en;q=0.8"
+  },
+  "network": {
+    "connection_type": "4g",
+    "downlink": 76.63,
+    "effective_type": "4g",
+    "rtt": 168
+  },
+  "permissions": {
+    "notifications": "denied",
+    "geolocation": "denied",
+    "camera": "denied",
+    "microphone": "default"
+  },
+  "plugins": [
+    "Chrome PDF Viewer",
+    "Microsoft Edge PDF Plugin",
+    "Chromium PDF Plugin"
+  ],
+  "fonts": [
+    "Impact",
+    "DejaVu Sans",
+    "Noto Sans",
+    "Times New Roman",
+    "Ubuntu",
+    "Segoe UI",
+    "Bookman",
+    "Trebuchet MS",
+    "Arial Black",
+    "San Francisco",
+    "Verdana",
+    "Roboto",
+    "Palatino",
+    "Lucida Console"
+  ]
+}

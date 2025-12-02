@@ -1,0 +1,39 @@
+{
+  "telegram_token": "YOUR_BOT_TOKEN_HERE",
+  "owner_id": 123456789,
+  "max_threads": 5,
+  "headless": true,
+  
+  "_comment_captcha": "=== CAPTCHA HANDLING SETTINGS ===",
+  "captcha_2captcha_api_key": "YOUR_2CAPTCHA_API_KEY_HERE",
+  "captcha_anticaptcha_api_key": "YOUR_ANTICAPTCHA_API_KEY_HERE",
+  "captcha_capsolver_api_key": "YOUR_CAPSOLVER_API_KEY_HERE",
+  "captcha_solve_timeout": 120,
+  "captcha_check_interval": 5,
+  "captcha_max_retries": 3,
+  
+  "_comment_retry": "=== RETRY MECHANISM SETTINGS ===",
+  "retry_max_attempts": 3,
+  "retry_base_delay": 2.0,
+  "retry_max_delay": 300.0,
+  "retry_strategy": "adaptive",
+  
+  "_comment_rate_limiting": "=== RATE LIMITING SETTINGS ===",
+  "rate_limit_likes_per_5min": 10,
+  "rate_limit_follows_per_5min": 5,
+  "rate_limit_comments_per_5min": 3,
+  "rate_limit_retweets_per_5min": 8,
+  
+  "_comment_proxy": "=== PROXY ROTATION SETTINGS ===",
+  "proxy_rotation_enabled": true,
+  "proxy_rotation_on_failure": true,
+  "proxy_max_failures": 3,
+  "proxy_test_timeout": 10,
+  
+  "_comment_anti_detection": "=== ANTI-DETECTION SETTINGS ===",
+  "use_advanced_anti_detection": true,
+  "simulate_human_behavior": true,
+  "random_viewport": true,
+  "random_user_agents": true,
+  "stealth_mode": true
+} 
