@@ -189,29 +189,11 @@ class BotLauncher:
     
     def launch_telegram_bot(self):
         """Запускає Telegram бота"""
-        try:
-            self.status_label.configure(text="Запуск Telegram бота...")
-            self.root.update()
-            
-            # Перевіряємо конфігурацію
-            if not os.path.exists("config.json"):
-                if messagebox.askyesno(
-                    "Налаштування",
-                    "Файл config.json не знайдено.\nЗапустити швидке налаштування?"
-                ):
-                    self.quick_setup()
-                    return
-                else:
-                    return
-            
-            # Запускаємо бота
-            subprocess.Popen([sys.executable, "main.py"])
-            
-            self.status_label.configure(text="Telegram бот запущено! Перевірте консоль.")
-            
-        except Exception as e:
-            messagebox.showerror("Помилка", f"Не вдалося запустити Telegram бота: {e}")
-            self.status_label.configure(text="Помилка запуску Telegram бота")
+        messagebox.showwarning(
+            "Telegram Bot Disabled",
+            "Telegram бот вимкнено.\n\nВикористовуйте UI або distributed систему."
+        )
+        self.status_label.configure(text="Telegram бот вимкнено")
     
     def quick_setup(self):
         """Запускає швидке налаштування"""

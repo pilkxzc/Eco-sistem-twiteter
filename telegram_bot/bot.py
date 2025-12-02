@@ -1,20 +1,20 @@
-from aiogram import Bot, Dispatcher, types, F
+from aiogram import Bot, Dispatcher, types
 from aiogram.types import KeyboardButton, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup
-from aiogram.filters import Command
+from aiogram.dispatcher import FSMContext
+from aiogram.dispatcher.filters.state import State, StatesGroup
 import json
 import os
 import asyncio
 from .utils import save_task, get_next_task_id, add_profile, get_profiles, get_admins, add_admin, remove_admin, get_randomizer_enabled_profiles, toggle_profile_randomizer, get_randomizer_stats, enable_all_profiles_randomizer, disable_all_profiles_randomizer
-from aiogram.fsm.state import State, StatesGroup
-from aiogram.fsm.context import FSMContext
-from aiogram.filters import StateFilter
 import re
+from aiogram.contrib.fsm_storage.memory import MemoryStorage
 
 with open("config.json", "r") as f:
     config = json.load(f)
 
 bot = Bot(token=config["telegram_token"])
-dp = Dispatcher()
+storage = MemoryStorage()
+dp = Dispatcher(bot, storage=storage)
 
 # Store worker instance
 twitter_worker = None
@@ -24,7 +24,7 @@ OWNER_ID = config["owner_id"]
 def is_admin(user_id):
     return user_id == OWNER_ID or user_id in get_admins()
 
-@dp.message(Command("help"))
+@dp.message_handler(commands=['help'])
 async def cmd_help(message: types.Message):
     if not is_admin(message.from_user.id):
         return await message.reply("Access denied.")
@@ -71,7 +71,7 @@ https://github.com/gerberaa/X/blob/main/README.md"""
     
     await message.reply(help_text, parse_mode="Markdown")
 
-@dp.message(lambda m: m.text and ("допомога" in m.text.lower() or "help" in m.text.lower()))
+@dp.message_handler(lambda m: m.text and ("допомога" in m.text.lower() or "help" in m.text.lower()))
 async def menu_help(message: types.Message):
     if not is_admin(message.from_user.id):
         return await message.reply("Access denied.")
@@ -117,7 +117,7 @@ async def menu_help(message: types.Message):
 https://github.com/gerberaa/X/blob/main/README.md"""
     await message.reply(help_text, parse_mode="Markdown")
 
-@dp.message(Command("start"))
+@dp.message_handler(commands=['start'])
 async def cmd_start(message: types.Message):
     if not is_admin(message.from_user.id):
         return await message.reply("Access denied.")
@@ -165,7 +165,7 @@ async def cmd_start(message: types.Message):
     
     await message.reply(welcome_msg, reply_markup=keyboard, parse_mode="Markdown")
 
-@dp.message(F.text.contains("Tasks"))
+@dp.message_handler(lambda m: m.text and "Tasks" in m.text)
 async def cmd_tasks(message: types.Message):
     if not is_admin(message.from_user.id):
         return await message.reply("Access denied.")
@@ -207,11 +207,11 @@ async def cmd_tasks(message: types.Message):
     ])
     await message.reply(response, reply_markup=keyboard)
 
-@dp.callback_query(F.data == "noop")
+@dp.callback_query_handler(lambda c: c.data == "noop")
 async def noop_callback(callback: types.CallbackQuery):
     await callback.answer("", show_alert=False)
 
-@dp.callback_query(F.data == "refresh_tasks")
+@dp.callback_query_handler(lambda c: c.data == "refresh_tasks")
 async def refresh_tasks_callback(callback: types.CallbackQuery):
     # Просто повторно викликаємо cmd_tasks
     await cmd_tasks(callback.message)

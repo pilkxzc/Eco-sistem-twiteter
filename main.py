@@ -41,19 +41,17 @@ async def main():
             return False
         
         # Імпортуємо необхідні модулі
-        from telegram_bot.bot import start_bot
+        # TELEGRAM BOT DISABLED
+        # from telegram_bot.bot import start_bot
         from core.worker import TwitterWorker
         
         # Ініціалізуємо worker
         twitter_worker = TwitterWorker()
         
-        logger.info("🚀 Starting Telegram bot...")
-        print("🚀 Запуск Telegram бота...")
-        print("📱 Бот готовий до роботи! Відправте /start в Telegram")
-        print("🛑 Для зупинки натисніть Ctrl+C")
-        
-        # Запускаємо бота з worker
-        await start_bot(twitter_worker)
+        logger.info("❌ Telegram bot is disabled")
+        print("❌ Telegram бот вимкнено")
+        print("💡 Використовуйте UI або distributed систему")
+        return False
         
     except ImportError as e:
         logger.error(f"Import error: {e}")
