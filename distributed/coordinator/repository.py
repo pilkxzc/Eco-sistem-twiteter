@@ -2,13 +2,44 @@
 from typing import Dict, List, Optional
 import time
 import uuid
+import json
+import os
 
 
 class InMemoryRepo:
-    def __init__(self):
+    def __init__(self, persist_file: str = None):
         self.agents: Dict[str, dict] = {}
         self.profiles: Dict[str, dict] = {}
         self.tasks: Dict[str, dict] = {}
+        self.persist_file = persist_file or "coordinator_data.json"
+        
+        # Завантажити збережені дані
+        self.load_from_disk()
+
+    def load_from_disk(self):
+        """Завантажити дані з диска"""
+        if os.path.exists(self.persist_file):
+            try:
+                with open(self.persist_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    self.profiles = data.get('profiles', {})
+                    self.tasks = data.get('tasks', {})
+                    print(f"✅ Loaded {len(self.profiles)} profiles and {len(self.tasks)} tasks from disk")
+            except Exception as e:
+                print(f"⚠️ Failed to load data from disk: {e}")
+    
+    def save_to_disk(self):
+        """Зберегти дані на диск"""
+        try:
+            data = {
+                'profiles': self.profiles,
+                'tasks': self.tasks,
+                'saved_at': time.time()
+            }
+            with open(self.persist_file, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=2)
+        except Exception as e:
+            print(f"⚠️ Failed to save data to disk: {e}")
 
     # === Agents ===
     def upsert_agent(self, node_id: str, host: str = None, port: int = None, 
@@ -82,6 +113,9 @@ class InMemoryRepo:
                 'fingerprint': fingerprint or {},
                 'device_fingerprint': device_fingerprint or {}
             }
+        
+        # Зберегти на диск після зміни
+        self.save_to_disk()
 
     def list_profiles(self) -> List[dict]:
         """Get all profiles"""
@@ -110,6 +144,10 @@ class InMemoryRepo:
             'created_at': time.time(),
             'updated_at': time.time()
         }
+        
+        # Зберегти на диск після створення task
+        self.save_to_disk()
+        
         return task_id
 
     def list_tasks(self, status: Optional[str] = None) -> List[dict]:
@@ -137,6 +175,9 @@ class InMemoryRepo:
                 task['progress_ok'] = progress_ok
             if progress_fail is not None:
                 task['progress_fail'] = progress_fail
+            
+            # Зберегти на диск після оновлення
+            self.save_to_disk()
 
 
 # Global instance

@@ -1,13 +1,11 @@
 # Основні залежності
 # aiogram==2.25.1  # TELEGRAM BOT DISABLED
-# playwright==1.40.0  # DISABLED - requires C++ compiler
 psutil
 
 # Нові залежності для покращеної функціональності
 requests>=2.31.0
 aiohttp>=3.9.0
-undetected-chromedriver>=3.5.4
-selenium>=4.15.0
+playwright>=1.40.0
 flask>=3.0.0
 flask-cors>=4.0.0
 # fastapi==0.68.2  # DISABLED - Pydantic v1 incompatible with Python 3.14

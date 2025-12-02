@@ -24,14 +24,65 @@ class AdminPanel:
         self.root.geometry("1400x800")
         
         self.project_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        self.coord_url = "http://127.0.0.1:8080"
-        self.profiles_dir = os.path.join(self.project_dir, "profiles")
+        self.settings_file = os.path.join(self.project_dir, "admin_panel_settings.json")
         self.coordinator_process = None
+        
+        # Завантажити збережені налаштування
+        self.load_settings()
         
         self.start_coordinator()
         self.create_ui()
         self.start_auto_refresh()
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
+    
+    def enable_paste(self, widget):
+        """Увімкнути вставку через Ctrl+V для CTkEntry"""
+        def paste(event=None):
+            try:
+                widget.delete(0, "end")
+                widget.insert(0, self.root.clipboard_get())
+            except:
+                pass
+            return "break"
+        
+        widget.bind("<Control-v>", paste)
+        widget.bind("<Control-V>", paste)
+    
+    def load_settings(self):
+        """Завантажити збережені налаштування"""
+        default_settings = {
+            "coord_url": "http://127.0.0.1:8080",
+            "profiles_dir": os.path.join(self.project_dir, "profiles")
+        }
+        
+        if os.path.exists(self.settings_file):
+            try:
+                with open(self.settings_file, "r", encoding="utf-8") as f:
+                    settings = json.load(f)
+                    self.coord_url = settings.get("coord_url", default_settings["coord_url"])
+                    self.profiles_dir = settings.get("profiles_dir", default_settings["profiles_dir"])
+                    print(f"✅ Settings loaded: {self.coord_url}, {self.profiles_dir}")
+            except Exception as e:
+                print(f"⚠️ Failed to load settings: {e}")
+                self.coord_url = default_settings["coord_url"]
+                self.profiles_dir = default_settings["profiles_dir"]
+        else:
+            self.coord_url = default_settings["coord_url"]
+            self.profiles_dir = default_settings["profiles_dir"]
+    
+    def save_settings(self):
+        """Зберегти налаштування"""
+        settings = {
+            "coord_url": self.coord_url,
+            "profiles_dir": self.profiles_dir
+        }
+        
+        try:
+            with open(self.settings_file, "w", encoding="utf-8") as f:
+                json.dump(settings, f, indent=2)
+            print(f"💾 Settings saved")
+        except Exception as e:
+            print(f"⚠️ Failed to save settings: {e}")
         
     def start_coordinator(self):
         """Запустити coordinator сервер"""
@@ -67,6 +118,7 @@ class AdminPanel:
     def on_closing(self):
         """Закриття програми"""
         if messagebox.askokcancel("Quit", "Close Admin Panel?\n\nCoordinator will be stopped."):
+            self.save_settings()  # Зберегти налаштування перед закриттям
             if self.coordinator_process:
                 try:
                     self.coordinator_process.terminate()
@@ -114,6 +166,7 @@ class AdminPanel:
         self.url_entry = ctk.CTkEntry(header, width=250)
         self.url_entry.insert(0, self.coord_url)
         self.url_entry.pack(side="right", padx=5)
+        self.enable_paste(self.url_entry)  # Увімкнути Ctrl+V
         
         ctk.CTkButton(header, text="Connect", width=80, command=self.connect_to_coordinator).pack(side="right", padx=5)
         
@@ -155,6 +208,7 @@ class AdminPanel:
         self.profiles_path_entry = ctk.CTkEntry(path_frame, width=300)
         self.profiles_path_entry.insert(0, self.profiles_dir)
         self.profiles_path_entry.pack(side="left", padx=5, fill="x", expand=True)
+        self.enable_paste(self.profiles_path_entry)  # Увімкнути Ctrl+V
         
         ctk.CTkButton(path_frame, text="Browse", width=80, command=self.browse_profiles_dir).pack(side="left", padx=5)
         
@@ -206,6 +260,7 @@ class AdminPanel:
         ctk.CTkLabel(form, text="Target (URL or @username):", font=("Arial", 13, "bold")).pack(anchor="w", pady=(10, 2))
         self.task_target = ctk.CTkEntry(form, placeholder_text="https://twitter.com/...")
         self.task_target.pack(fill="x", pady=5)
+        self.enable_paste(self.task_target)  # Увімкнути Ctrl+V
         
         ctk.CTkLabel(form, text="Count:", font=("Arial", 13, "bold")).pack(anchor="w", pady=(10, 2))
         self.task_count = ctk.CTkEntry(form, placeholder_text="1")
@@ -266,6 +321,7 @@ class AdminPanel:
     def connect_to_coordinator(self):
         """Підключитися"""
         self.coord_url = self.url_entry.get().strip()
+        self.save_settings()  # Зберегти нове значення
         self.refresh_all()
         
     def start_auto_refresh(self):
@@ -277,7 +333,11 @@ class AdminPanel:
                 pass
             self.root.after(3000, refresh_loop)
         
+        # Перший рефреш через 1 секунду після старту
         self.root.after(1000, refresh_loop)
+        
+        # Автоматично синхронізувати локальні профілі при старті (через 2 секунди)
+        self.root.after(2000, self.auto_sync_on_startup)
         
     def refresh_all(self):
         """Оновити все"""
@@ -414,6 +474,18 @@ class AdminPanel:
             command=lambda p=profile: self.edit_profile(p)
         ).pack(side="left", padx=2)
         
+        ctk.CTkButton(
+            buttons_frame, text="🗑️ Delete", width=70, height=25,
+            fg_color="red", hover_color="darkred",
+            command=lambda p=profile: self.delete_profile(p)
+        ).pack(side="left", padx=2)
+        
+        ctk.CTkButton(
+            buttons_frame, text="🌐 Open", width=70, height=25,
+            fg_color="cyan", hover_color="darkcyan",
+            command=lambda p=profile: self.open_browser_local(p)
+        ).pack(side="left", padx=2)
+        
         if not profile.get('owner_node'):
             ctk.CTkButton(
                 buttons_frame, text="📌 Assign", width=70, height=25,
@@ -421,6 +493,18 @@ class AdminPanel:
                 command=lambda p=profile: self.assign_profile_to_agent(p)
             ).pack(side="left", padx=2)
         else:
+            ctk.CTkButton(
+                buttons_frame, text="🚀 Start", width=70, height=25,
+                fg_color="green", hover_color="darkgreen",
+                command=lambda p=profile: self.start_browser_on_agent(p)
+            ).pack(side="left", padx=2)
+            
+            ctk.CTkButton(
+                buttons_frame, text="🛑 Stop", width=70, height=25,
+                fg_color="red", hover_color="darkred",
+                command=lambda p=profile: self.stop_browser_on_agent(p)
+            ).pack(side="left", padx=2)
+            
             ctk.CTkButton(
                 buttons_frame, text="🆓 Release", width=80, height=25,
                 fg_color="orange", hover_color="darkorange",
@@ -497,7 +581,17 @@ class AdminPanel:
             return
         
         profile_dirs = [d for d in os.listdir(profiles_dir) if d.startswith('prof_')]
-        messagebox.showinfo("Scan Complete", f"Found {len(profile_dirs)} profiles")
+        
+        if not profile_dirs:
+            messagebox.showinfo("Scan Complete", f"No profiles found in:\n{profiles_dir}")
+            return
+        
+        # Запитати чи синхронізувати автоматично
+        if messagebox.askyesno("Scan Complete", f"Found {len(profile_dirs)} profiles.\n\nSync them to coordinator now?"):
+            self.sync_all_profiles()
+        else:
+            messagebox.showinfo("Scan Complete", f"Found {len(profile_dirs)} profiles")
+            self.refresh_profiles()
         
     def sync_all_profiles(self):
         """Синхронізувати профілі"""
@@ -530,6 +624,46 @@ class AdminPanel:
         
         messagebox.showinfo("Success", f"Synced {synced}/{len(profile_dirs)} profiles!")
         self.refresh_profiles()
+    
+    def auto_sync_on_startup(self):
+        """Автоматична синхронізація профілів при старті"""
+        try:
+            profiles_dir = self.profiles_path_entry.get().strip()
+            
+            if not os.path.exists(profiles_dir):
+                return
+            
+            profile_dirs = [d for d in os.listdir(profiles_dir) if d.startswith('prof_')]
+            
+            if not profile_dirs:
+                return
+            
+            print(f"🔄 Auto-syncing {len(profile_dirs)} local profiles...")
+            
+            synced = 0
+            for profile_id in profile_dirs:
+                try:
+                    config_path = os.path.join(profiles_dir, profile_id, "config.json")
+                    authorized = os.path.exists(config_path)
+                    
+                    payload = {
+                        "profile_id": profile_id,
+                        "active": True,
+                        "authorized": authorized,
+                        "version": 1,
+                        "owner_node": None
+                    }
+                    
+                    requests.post(f"{self.coord_url}/profiles/sync", json=payload, timeout=2)
+                    synced += 1
+                except:
+                    pass
+            
+            print(f"✅ Auto-synced {synced}/{len(profile_dirs)} profiles on startup")
+            self.refresh_profiles()
+            
+        except Exception as e:
+            print(f"⚠️ Auto-sync failed: {e}")
         
     def release_all_profiles(self):
         """Звільнити всі профілі"""
@@ -580,6 +714,7 @@ class AdminPanel:
             self.profiles_path_entry.delete(0, "end")
             self.profiles_path_entry.insert(0, dir_path)
             self.profiles_dir = dir_path
+            self.save_settings()  # Зберегти нову теку
             
     def create_task(self):
         """Створити завдання"""
@@ -888,6 +1023,11 @@ Max Profiles: {agent['capabilities'].get('max_profiles', 10)}
                 # Відправляємо профіль агенту
                 agent_host = selected_agent['host']
                 agent_port = selected_agent['port']
+                
+                # Якщо host = 0.0.0.0, замінити на localhost
+                if agent_host == '0.0.0.0':
+                    agent_host = '127.0.0.1'
+                
                 agent_url = f"http://{agent_host}:{agent_port}"
                 
                 setup_payload = {
@@ -937,6 +1077,7 @@ Max Profiles: {agent['capabilities'].get('max_profiles', 10)}
         
         proxy_entry = ctk.CTkEntry(form, placeholder_text="host:port:username:password")
         proxy_entry.pack(fill="x", pady=5)
+        self.enable_paste(proxy_entry)  # Увімкнути Ctrl+V
         
         # Fingerprint Settings
         ctk.CTkLabel(form, text="Browser Fingerprint:", font=("Arial", 13, "bold")).pack(anchor="w", pady=(10, 2))
@@ -1122,6 +1263,7 @@ Max Profiles: {agent['capabilities'].get('max_profiles', 10)}
                 proxy_str += f":{proxy_info['username']}:{proxy_info.get('password', '')}"
             proxy_entry.insert(0, proxy_str)
         proxy_entry.pack(fill="x", pady=5)
+        self.enable_paste(proxy_entry)  # Увімкнути Ctrl+V
         
         # Fingerprint
         ctk.CTkLabel(form, text="Browser Fingerprint:", font=("Arial", 13, "bold")).pack(anchor="w", pady=(10, 2))
@@ -1240,6 +1382,284 @@ Max Profiles: {agent['capabilities'].get('max_profiles', 10)}
         
         ctk.CTkButton(btn_frame, text="Cancel", command=dialog.destroy).pack(side="left", padx=5)
         ctk.CTkButton(btn_frame, text="SAVE CHANGES", fg_color="purple", hover_color="darkviolet", command=save_changes).pack(side="right", padx=5)
+    
+    def open_browser_local(self, profile):
+        """Відкрити браузер локально на машині з адмін панеллю"""
+        profile_id = profile['profile_id']
+        profile_path = os.path.join(self.profiles_dir, profile_id)
+        
+        if not os.path.exists(profile_path):
+            messagebox.showerror("Error", f"Profile directory not found:\n{profile_path}")
+            return
+        
+        # Запитати чи користувач хоче відкрити браузер
+        if not messagebox.askyesno("Open Browser", f"Open browser with profile:\n{profile_id}\n\nBrowser will start on THIS machine (Admin Panel machine)."):
+            return
+        
+        try:
+            messagebox.showinfo("Starting", f"Starting browser for {profile_id}...\n\nBrowser will open in a new window.\n\nNote: This may take 10-20 seconds.")
+            
+            # Запускаємо браузер в окремому потоці
+            def launch_browser():
+                driver = None
+                try:
+                    # Додати project_dir до sys.path
+                    if self.project_dir not in sys.path:
+                        sys.path.insert(0, self.project_dir)
+                    
+                    # Імпортуємо selenium напряму (обхід undetected-chromedriver)
+                    from selenium import webdriver
+                    from selenium.webdriver.chrome.service import Service
+                    from selenium.webdriver.chrome.options import Options
+                    
+                    # Завантажити fingerprint якщо є
+                    fingerprint = {}
+                    fp_file = os.path.join(profile_path, "fingerprint.json")
+                    if os.path.exists(fp_file):
+                        with open(fp_file, "r", encoding="utf-8") as f:
+                            fingerprint = json.load(f)
+                    
+                    # Налаштування Chrome
+                    chrome_options = Options()
+                    
+                    # Створити browser_data директорію
+                    browser_data_dir = os.path.join(profile_path, "browser_data")
+                    os.makedirs(browser_data_dir, exist_ok=True)
+                    
+                    chrome_options.add_argument(f"--user-data-dir={browser_data_dir}")
+                    chrome_options.add_argument("--no-first-run")
+                    chrome_options.add_argument("--no-default-browser-check")
+                    chrome_options.add_argument("--disable-blink-features=AutomationControlled")
+                    chrome_options.add_experimental_option("excludeSwitches", ["enable-automation"])
+                    chrome_options.add_experimental_option('useAutomationExtension', False)
+                    
+                    # User agent
+                    if fingerprint.get('user_agent'):
+                        chrome_options.add_argument(f"--user-agent={fingerprint['user_agent']}")
+                    
+                    # Завантажити proxy якщо є
+                    config_file = os.path.join(profile_path, "config.json")
+                    if os.path.exists(config_file):
+                        with open(config_file, "r", encoding="utf-8") as f:
+                            config = json.load(f)
+                            proxy = config.get('proxy')
+                            if proxy:
+                                proxy_str = f"{proxy['host']}:{proxy['port']}"
+                                chrome_options.add_argument(f"--proxy-server={proxy_str}")
+                    
+                    print(f"🚀 Launching Chrome for {profile_id}...")
+                    
+                    # Запустити Chrome
+                    driver = webdriver.Chrome(options=chrome_options)
+                    
+                    # Видалити webdriver property
+                    driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+                    
+                    # Відкрити порожню сторінку (не переходимо на Twitter)
+                    driver.get("about:blank")
+                    
+                    print(f"✅ Browser opened for {profile_id}")
+                    print(f"👁️ Monitoring browser state for {profile_id}...")
+                    
+                    # Моніторинг стану браузера
+                    while True:
+                        try:
+                            # Перевірити чи браузер ще живий
+                            driver.current_url
+                            time.sleep(2)
+                        except Exception as e:
+                            print(f"🔴 Browser closed/crashed for {profile_id}: {type(e).__name__}")
+                            break
+                    
+                except KeyboardInterrupt:
+                    print(f"⚠️ Browser monitoring stopped for {profile_id}")
+                    
+                except Exception as e:
+                    print(f"❌ Failed to open browser for {profile_id}: {e}")
+                    import traceback
+                    print("📋 Full error traceback:")
+                    traceback.print_exc()
+                    
+                    # Показати помилку в UI (якщо можливо)
+                    try:
+                        self.root.after(0, lambda: messagebox.showerror("Browser Error", f"Failed to open browser:\n{str(e)[:200]}"))
+                    except:
+                        pass
+                
+                finally:
+                    # Спробувати закрити браузер якщо він ще відкритий
+                    if driver:
+                        try:
+                            driver.quit()
+                            print(f"🛑 Browser cleanup completed for {profile_id}")
+                        except:
+                            pass
+            
+            threading.Thread(target=launch_browser, daemon=True).start()
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to start browser:\n{e}")
+    
+    def start_browser_on_agent(self, profile):
+        """Надіслати команду агенту відкрити браузер з профілем"""
+        profile_id = profile['profile_id']
+        owner_node = profile.get('owner_node')
+        
+        if not owner_node:
+            messagebox.showwarning("Not Assigned", "Profile is not assigned to any agent!")
+            return
+        
+        try:
+            # Знайти агента
+            agents = requests.get(f"{self.coord_url}/agents", timeout=2).json()
+            agent = next((a for a in agents if a['node_id'] == owner_node), None)
+            
+            if not agent:
+                messagebox.showerror("Error", "Agent not found or offline!")
+                return
+            
+            # Завантажити дані профілю
+            profile_path = os.path.join(self.profiles_dir, profile_id)
+            config = {}
+            fingerprint = {}
+            device_fp = {}
+            
+            if os.path.exists(profile_path):
+                try:
+                    config_file = os.path.join(profile_path, "config.json")
+                    if os.path.exists(config_file):
+                        with open(config_file, "r", encoding="utf-8") as f:
+                            config = json.load(f)
+                    
+                    fp_file = os.path.join(profile_path, "fingerprint.json")
+                    if os.path.exists(fp_file):
+                        with open(fp_file, "r", encoding="utf-8") as f:
+                            fingerprint = json.load(f)
+                    
+                    device_file = os.path.join(profile_path, "device_fingerprint.json")
+                    if os.path.exists(device_file):
+                        with open(device_file, "r", encoding="utf-8") as f:
+                            device_fp = json.load(f)
+                except:
+                    pass
+            
+            # Відправити команду агенту
+            agent_url = f"http://{agent['host']}:{agent['port']}"
+            
+            # Якщо host = 0.0.0.0, замінити на localhost
+            if agent['host'] == '0.0.0.0':
+                agent_url = f"http://127.0.0.1:{agent['port']}"
+            
+            # Спочатку setup профілю (якщо ще не було)
+            setup_payload = {
+                "profile_id": profile_id,
+                "config": config,
+                "fingerprint": fingerprint,
+                "device_fingerprint": device_fp
+            }
+            
+            try:
+                resp = requests.post(f"{agent_url}/profile/setup", json=setup_payload, timeout=3)
+                resp.raise_for_status()
+            except:
+                pass  # Можливо вже є
+            
+            # Тепер запустити браузер
+            start_payload = {
+                "profile_id": profile_id,
+                "task": {
+                    "type": "manual",
+                    "target": "https://twitter.com"
+                }
+            }
+            
+            resp = requests.post(f"{agent_url}/profile/start", json=start_payload, timeout=5)
+            resp.raise_for_status()
+            
+            result = resp.json()
+            messagebox.showinfo("Success", f"Browser started on agent:\n{agent['node_id'][:12]}\n\nProfile: {profile_id}")
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to start browser on agent:\n{e}")
+    
+    def stop_browser_on_agent(self, profile):
+        """Зупинити браузер на агенті"""
+        profile_id = profile['profile_id']
+        owner_node = profile.get('owner_node')
+        
+        if not owner_node:
+            messagebox.showwarning("Not Assigned", "Profile is not assigned to any agent!")
+            return
+        
+        try:
+            # Знайти агента
+            agents = requests.get(f"{self.coord_url}/agents", timeout=2).json()
+            agent = next((a for a in agents if a['node_id'] == owner_node), None)
+            
+            if not agent:
+                messagebox.showerror("Error", "Agent not found or offline!")
+                return
+            
+            # Відправити команду зупинки
+            agent_url = f"http://{agent['host']}:{agent['port']}"
+            
+            # Якщо host = 0.0.0.0, замінити на localhost
+            if agent['host'] == '0.0.0.0':
+                agent_url = f"http://127.0.0.1:{agent['port']}"
+            
+            stop_payload = {"profile_id": profile_id}
+            
+            resp = requests.post(f"{agent_url}/profile/stop", json=stop_payload, timeout=5)
+            resp.raise_for_status()
+            
+            messagebox.showinfo("Success", f"Browser stopped on agent:\n{agent['node_id'][:12]}\n\nProfile: {profile_id}")
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to stop browser on agent:\n{e}")
+    
+    def delete_profile(self, profile):
+        """Видалити профіль повністю"""
+        profile_id = profile['profile_id']
+        
+        # Перевірити чи профіль призначений агенту
+        if profile.get('owner_node'):
+            messagebox.showerror("Cannot Delete", f"Profile {profile_id} is assigned to an agent!\n\nRelease it first before deleting.")
+            return
+        
+        # Підтвердження
+        confirm_msg = f"Delete profile '{profile_id}'?\n\nThis will:\n• Remove profile from coordinator\n• Delete local profile folder and all data\n\nThis action CANNOT be undone!"
+        
+        if not messagebox.askyesno("Confirm Delete", confirm_msg):
+            return
+        
+        try:
+            # Видалити з координатора
+            try:
+                # Спробувати видалити через API (якщо є такий endpoint)
+                requests.delete(f"{self.coord_url}/profiles/{profile_id}", timeout=2)
+            except:
+                # Якщо немає endpoint, просто синхронізуємо як неактивний
+                payload = {
+                    "profile_id": profile_id,
+                    "active": False,
+                    "authorized": False,
+                    "version": profile.get('version', 0) + 1,
+                    "owner_node": None
+                }
+                requests.post(f"{self.coord_url}/profiles/sync", json=payload, timeout=2)
+            
+            # Видалити локальну папку профілю
+            profile_path = os.path.join(self.profiles_dir, profile_id)
+            if os.path.exists(profile_path):
+                import shutil
+                shutil.rmtree(profile_path)
+                print(f"🗑️ Deleted local profile folder: {profile_path}")
+            
+            messagebox.showinfo("Success", f"Profile '{profile_id}' deleted successfully!")
+            self.refresh_profiles()
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to delete profile:\n{e}")
             
     def run(self):
         """Запустити"""

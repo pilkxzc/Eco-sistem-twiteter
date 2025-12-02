@@ -9,14 +9,58 @@ import psutil
 import uuid
 import os
 import json
+import sys
 from typing import Dict
 import threading
 from flask import Flask, request, jsonify
 
-NODE_ID = str(uuid.uuid4())
-# Use the same coordinator URL as Admin Panel auto-start (localhost)
-COORD_URL = "http://127.0.0.1:8080"
-AGENT_PORT = 9000
+# Додати шлях до проекту для імпорту core модулів
+AGENT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_DIR = os.path.dirname(os.path.dirname(AGENT_DIR))
+sys.path.insert(0, PROJECT_DIR)
+
+# Файл для збереження налаштувань
+SETTINGS_FILE = os.path.join(AGENT_DIR, "agent_settings.json")
+
+def load_settings():
+    """Завантажити збережені налаштування"""
+    default_settings = {
+        "coord_url": "http://127.0.0.1:8080",
+        "agent_port": 9000,
+        "node_id": str(uuid.uuid4())
+    }
+    
+    if os.path.exists(SETTINGS_FILE):
+        try:
+            with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+                settings = json.load(f)
+                print(f"✅ Settings loaded from {SETTINGS_FILE}")
+                # Зберегти node_id якщо він вже був
+                if "node_id" not in settings:
+                    settings["node_id"] = default_settings["node_id"]
+                return settings
+        except Exception as e:
+            print(f"⚠️ Failed to load settings: {e}")
+    
+    return default_settings
+
+def save_settings(settings):
+    """Зберегти налаштування"""
+    try:
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(settings, f, indent=2)
+        print(f"💾 Settings saved to {SETTINGS_FILE}")
+    except Exception as e:
+        print(f"⚠️ Failed to save settings: {e}")
+
+# Завантажити налаштування
+settings = load_settings()
+NODE_ID = settings["node_id"]
+COORD_URL = settings["coord_url"]
+AGENT_PORT = settings["agent_port"]
+
+# Зберегти налаштування (на випадок якщо це перший запуск)
+save_settings(settings)
 
 # Flask app for receiving commands
 app = Flask(__name__)
@@ -59,14 +103,18 @@ def start_profile():
         return jsonify({"error": "profile not found"}), 404
     
     profile = active_profiles[profile_id]
-    profile['status'] = 'running'
+    
+    # Перевірити чи браузер вже запущений
+    if profile.get('status') == 'running' and profile.get('driver'):
+        return jsonify({"status": "already_running", "profile_id": profile_id})
+    
+    profile['status'] = 'starting'
     profile['current_task'] = task
     
-    print(f"🚀 Starting profile {profile_id} for task: {task.get('type', 'unknown')}")
+    print(f"🚀 Starting browser for profile {profile_id}")
     
-    # TODO: Тут буде логіка запуску браузера з undetected_browser.py
-    # Поки що просто симулюємо
-    threading.Thread(target=simulate_task_execution, args=(profile_id, task), daemon=True).start()
+    # Запустити браузер в окремому потоці
+    threading.Thread(target=launch_browser_for_profile, args=(profile_id, task), daemon=True).start()
     
     return jsonify({"status": "started", "profile_id": profile_id})
 
@@ -78,7 +126,18 @@ def stop_profile():
     profile_id = data.get('profile_id')
     
     if profile_id in active_profiles:
-        active_profiles[profile_id]['status'] = 'stopped'
+        profile = active_profiles[profile_id]
+        
+        # Закрити браузер якщо він відкритий
+        if profile.get('driver'):
+            try:
+                profile['driver'].quit()
+                print(f"🛑 Browser closed for {profile_id}")
+            except:
+                pass
+            profile['driver'] = None
+        
+        profile['status'] = 'stopped'
         print(f"🛑 Profile {profile_id} stopped")
         return jsonify({"status": "stopped", "profile_id": profile_id})
     
@@ -107,14 +166,171 @@ def get_status():
         "active_profiles": len(active_profiles),
         "profiles": list(active_profiles.keys()),
         "cpu": psutil.cpu_percent(),
-        "mem": psutil.virtual_memory().percent
+        "mem": psutil.virtual_memory().percent,
+        "coord_url": COORD_URL
     })
+
+
+@app.route('/settings', methods=['GET'])
+def get_settings():
+    """Отримати поточні налаштування"""
+    return jsonify({
+        "node_id": NODE_ID,
+        "coord_url": COORD_URL,
+        "agent_port": AGENT_PORT
+    })
+
+
+@app.route('/settings/coordinator', methods=['POST'])
+def update_coordinator():
+    """Оновити URL координатора"""
+    global COORD_URL, settings
+    
+    data = request.get_json()
+    new_url = data.get('coord_url')
+    
+    if not new_url:
+        return jsonify({"error": "coord_url required"}), 400
+    
+    COORD_URL = new_url
+    settings['coord_url'] = new_url
+    save_settings(settings)
+    
+    print(f"🔄 Coordinator URL updated to: {COORD_URL}")
+    
+    # Спробувати перереєструватися на новому координаторі
+    try:
+        register()
+        return jsonify({"status": "ok", "coord_url": COORD_URL, "registered": True})
+    except Exception as e:
+        return jsonify({"status": "ok", "coord_url": COORD_URL, "registered": False, "error": str(e)})
 
 
 # === Helper functions ===
 
+def launch_browser_for_profile(profile_id: str, task: dict):
+    """Запустити браузер для профілю"""
+    driver = None
+    try:
+        from selenium import webdriver
+        from selenium.webdriver.chrome.service import Service
+        from selenium.webdriver.chrome.options import Options
+        
+        profile = active_profiles.get(profile_id)
+        if not profile:
+            print(f"❌ Profile {profile_id} not found")
+            return
+        
+        # Створити локальну теку для профілю на агенті
+        profiles_dir = os.path.join(PROJECT_DIR, "profiles")
+        profile_path = os.path.join(profiles_dir, profile_id)
+        
+        # Створити теку якщо не існує
+        os.makedirs(profile_path, exist_ok=True)
+        
+        # Зберегти конфігурацію
+        config = profile.get('config', {})
+        fingerprint = profile.get('fingerprint', {})
+        device_fp = profile.get('device_fingerprint', {})
+        
+        config_file = os.path.join(profile_path, "config.json")
+        with open(config_file, "w", encoding="utf-8") as f:
+            json.dump(config, f, indent=2)
+        
+        fp_file = os.path.join(profile_path, "fingerprint.json")
+        with open(fp_file, "w", encoding="utf-8") as f:
+            json.dump(fingerprint, f, indent=2)
+        
+        device_file = os.path.join(profile_path, "device_fingerprint.json")
+        with open(device_file, "w", encoding="utf-8") as f:
+            json.dump(device_fp, f, indent=2)
+        
+        print(f"📁 Profile files created at {profile_path}")
+        
+        # Налаштування Chrome
+        chrome_options = Options()
+        
+        # Browser data directory
+        browser_data_dir = os.path.join(profile_path, "browser_data")
+        os.makedirs(browser_data_dir, exist_ok=True)
+        
+        chrome_options.add_argument(f"--user-data-dir={browser_data_dir}")
+        chrome_options.add_argument("--no-first-run")
+        chrome_options.add_argument("--no-default-browser-check")
+        chrome_options.add_argument("--disable-blink-features=AutomationControlled")
+        chrome_options.add_experimental_option("excludeSwitches", ["enable-automation"])
+        chrome_options.add_experimental_option('useAutomationExtension', False)
+        
+        # User agent
+        if fingerprint.get('user_agent'):
+            chrome_options.add_argument(f"--user-agent={fingerprint['user_agent']}")
+        
+        # Proxy
+        proxy = config.get('proxy')
+        if proxy:
+            proxy_str = f"{proxy['host']}:{proxy['port']}"
+            chrome_options.add_argument(f"--proxy-server={proxy_str}")
+        
+        print(f"🚀 Launching Chrome for {profile_id}...")
+        
+        # Створити driver
+        driver = webdriver.Chrome(options=chrome_options)
+        
+        # Видалити webdriver property
+        driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+        
+        # Зберегти driver в профілі
+        profile['driver'] = driver
+        profile['status'] = 'running'
+        
+        # Відкрити порожню сторінку або цільову (якщо вказано в task)
+        target_url = task.get('target', 'about:blank')  # За замовчуванням - порожня сторінка
+        driver.get(target_url)
+        
+        print(f"✅ Browser opened for {profile_id} at {target_url}")
+        print(f"👁️ Monitoring browser state for {profile_id}...")
+        
+        # Моніторинг стану браузера
+        while True:
+            try:
+                # Перевірити чи браузер ще живий
+                driver.current_url
+                time.sleep(2)
+            except Exception as e:
+                print(f"🔴 Browser closed/crashed for {profile_id}: {type(e).__name__}")
+                if profile_id in active_profiles:
+                    active_profiles[profile_id]['status'] = 'stopped'
+                    active_profiles[profile_id]['driver'] = None
+                    active_profiles[profile_id]['error'] = f"Browser closed: {type(e).__name__}"
+                break
+        
+        # Браузер залишається відкритим
+        # Агент може отримати команду /profile/stop для закриття
+        
+    except KeyboardInterrupt:
+        print(f"⚠️ Browser monitoring stopped for {profile_id}")
+        
+    except Exception as e:
+        print(f"❌ Failed to launch browser for {profile_id}: {e}")
+        import traceback
+        print("📋 Full error traceback:")
+        traceback.print_exc()
+        if profile_id in active_profiles:
+            active_profiles[profile_id]['status'] = 'error'
+            active_profiles[profile_id]['error'] = str(e)
+    
+    finally:
+        # Cleanup
+        if driver:
+            try:
+                driver.quit()
+                print(f"🛑 Browser cleanup completed for {profile_id}")
+            except:
+                pass
+
+
 def simulate_task_execution(profile_id: str, task: dict):
-    """Симуляція виконання завдання"""
+    """Симуляція виконання завдання (застаріло, використовуйте launch_browser_for_profile)"""
     time.sleep(5)  # Симулюємо роботу
     
     if profile_id in active_profiles:

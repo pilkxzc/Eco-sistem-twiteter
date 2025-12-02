@@ -145,6 +145,24 @@ def update_profile():
     return jsonify({"status": "ok", "profile_id": profile_id, "version": data.get('version', 1)})
 
 
+@app.route('/profiles/<profile_id>', methods=['DELETE'])
+def delete_profile(profile_id):
+    """Видалити профіль"""
+    if profile_id not in repo.profiles:
+        return jsonify({"error": "profile not found"}), 404
+    
+    profile = repo.profiles[profile_id]
+    
+    # Перевірити чи профіль не призначений агенту
+    if profile.get('owner_node'):
+        return jsonify({"error": "profile is assigned to agent, cannot delete"}), 400
+    
+    del repo.profiles[profile_id]
+    repo.save_to_disk()
+    
+    return jsonify({"status": "ok", "deleted": profile_id})
+
+
 # === Task Endpoints ===
 
 @app.route('/tasks', methods=['GET'])
